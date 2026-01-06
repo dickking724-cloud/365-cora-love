@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>365夢想計劃 - 2026 雲端備份版</title>
+<style>
+:root {
+--pink: #ffafbd; --yellow: #fde08d; --blue: #6dd5ed;
+--holiday-red: #e63946;
+--tag-pink: #ff007f;
+--gradient: linear-gradient(135deg, var(--pink) 0%, var(--yellow) 50%, var(--blue) 100%);
+}
+
+body { background-color: #f8f9fa; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; display: flex; flex-direction: column; align-items: center; padding: 10px; margin: 0; padding-bottom: 120px; }
+.header-section { text-align: center; margin: 15px 0; }
+.header-title { background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 2.2rem; font-weight: 900; margin: 0; }
+.countdown-timer { color: #555; font-weight: bold; font-size: 0.95rem; margin: 5px 0; border-bottom: 2px solid var(--pink); display: inline-block; padding-bottom: 2px; }
+
+.dashboard {
+background: white; width: 95%; max-width: 600px; border-radius: 20px; padding: 20px;
+box-shadow: 0 10px 25px rgba(0,0,0,0.05); display: flex; flex-wrap: wrap; justify-content: space-around; gap: 10px; margin-bottom: 20px;
+border-top: 6px solid var(--blue); position: sticky; top: 10px; z-index: 100;
+}
+
+.stat-item { text-align: center; flex: 1; min-width: 80px; }
+.stat-label { font-size: 0.75rem; color: #888; }
+.stat-value { font-size: 1.2rem; font-weight: bold; color: #333; }
+.alert-value { color: var(--holiday-red); font-weight: 900; }
+
+.progress-container { width: 100%; background: #eee; height: 8px; border-radius: 4px; margin: 10px 0; overflow: hidden; }
+.progress-bar { height: 100%; background: var(--gradient); width: 0%; transition: width 0.5s ease; }
+
+.goal-area { width: 100%; border-top: 1px solid #f1f1f1; padding-top: 12px; margin-top: 10px; font-size: 0.9rem; text-align: center;}
+.input-box { border: 1px solid #ddd; border-radius: 5px; padding: 5px; text-align: center; width: 100px; font-weight: bold; }
+
+.action-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+.btn-small { padding: 8px 15px; border-radius: 20px; border: 1px solid #ddd; background: white; cursor: pointer; font-size: 0.8rem; color: #666; transition: 0.2s; }
+.btn-small:hover { background: #f0f0f0; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; width: 100%; max-width: 1200px; }
+.card { background: white; border-radius: 12px; padding: 12px 8px; border: 1px solid #eee; position: relative; transition: 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.02); display: flex; flex-direction: column; align-items: center; }
+.card.active { background: var(--gradient); border: none; box-shadow: 0 5px 15px rgba(255, 175, 189, 0.4); }
+.card.is-holiday .edit-date { color: var(--holiday-red) !important; font-weight: 900 !important; }
+.holiday-label { color: var(--holiday-red); font-size: 0.6rem; font-weight: bold; position: absolute; top: 4px; right: 4px; background: rgba(230, 57, 70, 0.1); padding: 1px 4px; border-radius: 3px; }
+
+.edit-input { background: transparent; border: none; text-align: center; width: 100%; color: inherit; font-family: inherit; outline: none; margin: 1px 0; }
+.edit-date { font-size: 0.8rem; color: #777; }
+.edit-tag { font-size: 0.75rem; color: var(--tag-pink); font-weight: 900; }
+.edit-day { font-size: 0.7rem; color: var(--blue); font-weight: bold; margin-bottom: 4px; }
+.money-input { font-size: 1.2rem; font-weight: 800; border-bottom: 1px dashed #ccc; margin-top: 2px; width: 90%; color: #333; }
+
+.active .edit-date, .active .edit-day, .active .money-input, .active .edit-tag { color: white !important; }
+.active .holiday-label { color: white; background: rgba(255,255,255,0.2); }
+
+.add-btn {
+position: fixed; bottom: 25px; right: 25px; background: var(--gradient); color: white; border: none;
+padding: 15px 25px; border-radius: 50px; font-weight: bold; font-size: 1rem; cursor: pointer;
+box-shadow: 0 5px 15px rgba(0,0,0,0.2); transition: 0.3s; z-index: 1000;
+}
+
+@media (max-width: 480px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+
+<div class="header-section">
+<h1 class="header-title">365夢想計劃</h1>
+<div id="live-clock" style="font-size: 0.8rem; color: #888; margin-top: 5px;"></div>
+<div id="countdown" class="countdown-timer"></div>
+</div>
+
+<div class="dashboard">
+<div class="stat-item">
+<div class="stat-label">目前已存</div>
+<div class="stat-value" id="grand-total">$ 0</div>
+</div>
+<div class="stat-item">
+<div class="stat-label">完成項目</div>
+<div class="stat-value" id="days-count">0</div>
+</div>
+<div class="stat-item">
+<div class="stat-label">漏存天數</div>
+<div class="stat-value alert-value" id="missed-days">0</div>
+</div>
+<div class="progress-container"><div class="progress-bar" id="progress-bar"></div></div>
+<div class="goal-area">
+目標: <input type="number" id="goal-amount" class="input-box" placeholder="輸入金額" oninput="updateStats()">
+差額: <span id="remaining-money" class="alert-value">$ 0</span>
+</div>
+</div>
+
+<div class="action-bar">
+<button class="btn-small" onclick="exportBackup()">📥 匯出備份</button>
+<button class="btn-small" onclick="document.getElementById('importFile').click()">📤 匯入恢復</button>
+<input type="file" id="importFile" style="display:none" onchange="importBackup(event)" accept=".json">
+</div>
+
+<div class="grid" id="project-grid"></div>
+<button class="add-btn" onclick="addNewCard()">＋ 新增項目</button>
+
+<script>
+const customHolidays = { "1/1": "元旦", "2/14": "春節", "2/15": "週休", "2/16": "春節", "2/17": "春節", "2/18": "春節", "2/19": "春節", "2/20": "春節", "2/21": "春節", "2/22": "春節", "2/27": "和平紀念", "2/28": "和平紀念", "3/1": "週休", "4/3": "兒童節", "4/4": "清明節", "4/5": "週休", "4/6": "週休", "5/1": "勞動節", "5/2": "週休", "5/3": "週休", "6/19": "端午節", "6/20": "週休", "6/21": "週休", "9/25": "中秋節", "9/26": "週休", "9/27": "週休", "9/28": "教師節", "10/9": "國慶節", "10/10": "國慶日", "10/11": "週休", "10/24": "週休", "10/25": "光復節", "10/26": "週休", "12/25": "行憲紀念", "12/26": "週休", "12/27": "週休" };
+
+let savedData = JSON.parse(localStorage.getItem('365Dream_V7_Money')) || {};
+let config = JSON.parse(localStorage.getItem('365Dream_V7_Config')) || { goal: 0, customTexts: {}, extraCount: 0 };
+
+function updateStats() {
+let sum = 0, count = 0;
+const now = new Date();
+const start2026 = new Date(2026, 0, 1);
+let todayIndex = (now.getFullYear() === 2026) ? Math.floor((now - start2026) / (1000 * 60 * 60 * 24)) + 1 : (now.getFullYear() > 2026 ? 366 : 0);
+
+Object.values(savedData).forEach(v => { if(v > 0){ sum += v; count++; } });
+let missed = 0;
+for(let i=1; i < todayIndex; i++) { if(!savedData[i] || savedData[i] <= 0) missed++; }
+
+document.getElementById('grand-total').innerText = `$ ${sum.toLocaleString()}`;
+document.getElementById('days-count').innerText = `${count}`;
+document.getElementById('missed-days').innerText = `${missed}`;
+const goal = parseFloat(document.getElementById('goal-amount').value) || 0;
+document.getElementById('remaining-money').innerText = `$ ${(goal - sum > 0 ? goal - sum : 0).toLocaleString()}`;
+
+const progress = goal > 0 ? Math.min((sum / goal) * 100, 100) : 0;
+document.getElementById('progress-bar').style.width = `${progress}%`;
+
+config.goal = goal;
+saveConfig();
+}
+
+function createCardUI(i, isExtra = false) {
+const startDay = new Date(2026, 0, 1);
+const targetDate = new Date(startDay);
+targetDate.setDate(startDay.getDate() + (i - 1));
+const month = targetDate.getMonth() + 1;
+const date = targetDate.getDate();
+const dayOfWeek = targetDate.getDay();
+const dateKey = `${month}/${date}`;
+const isHoliday = !isExtra && (customHolidays[dateKey] || dayOfWeek === 0 || dayOfWeek === 6);
+
+const initialDate = config.customTexts[i]?.date || (isExtra ? "加碼項" : `2026/${dateKey}`);
+const initialDayLabel = config.customTexts[i]?.dayLabel || (isExtra ? `額外項目` : `DAY ${i}`);
+const initialTag = config.customTexts[i]?.tag || "";
+const initialVal = savedData[i] || "";
+
+const card = document.createElement('div');
+card.className = `card ${initialVal > 0 ? 'active' : ''} ${isHoliday ? 'is-holiday' : ''}`;
+card.id = `card-${i}`;
+card.innerHTML = `
+${(!isExtra && customHolidays[dateKey]) ? `<div class="holiday-label">${customHolidays[dateKey]}</div>` : ''}
+<input class="edit-input edit-date" value="${initialDate}" onchange="saveContent(${i}, 'date', this.value)">
+<input class="edit-input edit-tag" placeholder="備註" value="${initialTag}" onchange="saveContent(${i}, 'tag', this.value)">
+<input class="edit-input edit-day" value="${initialDayLabel}" onchange="saveContent(${i}, 'dayLabel', this.value)">
+<input type="number" class="edit-input money-input" placeholder="0" value="${initialVal}" oninput="saveMoney(${i}, this.value)">
+`;
+document.getElementById('project-grid').appendChild(card);
+}
+
+window.saveMoney = function(id, val) {
+const card = document.getElementById(`card-${id}`);
+if (val && val > 0) { savedData[id] = parseFloat(val); card.classList.add('active'); }
+else { delete savedData[id]; card.classList.remove('active'); }
+localStorage.setItem('365Dream_V7_Money', JSON.stringify(savedData));
+updateStats();
+};
+
+window.saveContent = function(id, type, val) {
+if(!config.customTexts[id]) config.customTexts[id] = {};
+config.customTexts[id][type] = val;
+saveConfig();
+};
+
+function saveConfig() { localStorage.setItem('365Dream_V7_Config', JSON.stringify(config)); }
+
+function exportBackup() {
+const backup = { money: savedData, config: config, exportDate: new Date().toISOString() };
+const blob = new Blob([JSON.stringify(backup)], {type: "application/json"});
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = `365Dream_Backup_2026.json`;
+a.click();
+}
+
+function importBackup(event) {
+const file = event.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(e) {
+try {
+const imported = JSON.parse(e.target.result);
+if (confirm("匯入將覆蓋現有數據，確定嗎？")) {
+localStorage.setItem('365Dream_V7_Money', JSON.stringify(imported.money));
+localStorage.setItem('365Dream_V7_Config', JSON.stringify(imported.config));
+location.reload();
+}
+} catch (err) { alert("無效的備份檔案！"); }
+};
+reader.readAsText(file);
+}
+
+function addNewCard() {
+const newId = 365 + config.extraCount + 1;
+config.extraCount++;
+createCardUI(newId, true);
+saveConfig();
+}
+
+function init() {
+document.getElementById('project-grid').innerHTML = "";
+for (let i = 1; i <= 365; i++) createCardUI(i);
+for (let i = 1; i <= config.extraCount; i++) createCardUI(365 + i, true);
+document.getElementById('goal-amount').value = config.goal || "";
+updateStats();
+}
+
+function refreshTime() {
+const now = new Date();
+document.getElementById('live-clock').innerText = `現在時間：${now.toLocaleString()}`;
+const end2026 = new Date(2026, 11, 31, 23, 59, 59);
+const diff = end2026 - now;
+const daysLeft = Math.ceil(diff / (1000 * 60 * 60 * 24));
+document.getElementById('countdown').innerText = daysLeft > 0 ? `📅 2026 倒數 ${daysLeft} 天` : `✨ 夢想達成！`;
+}
+
+setInterval(refreshTime, 1000);
+refreshTime();
+init();
+</script>
+</body>
+</html>
